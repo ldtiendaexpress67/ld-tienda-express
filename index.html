@@ -22,20 +22,43 @@
     </style>
 </head>
 <body>
-    <!-- Iframe con tu enlace web oficial de Google Apps Script (que termina en /exec) -->
-    <iframe id="tiendaFrame" src="https://script.google.com/macros/s/AKfycbzqemxN-Gn056kMh5xU8FCRoYT3hbH4hB2mPudA06w005l9cdv3AvWhiD5ioHFykbDSgw/exec" allow="clipboard-write"></iframe>
+    <iframe
+        id="tiendaFrame"
+        src="https://script.google.com/macros/s/AKfycbzqemxN-Gn056kMh5xU8FCRoYT3hbH4hB2mPudA06w005l9cdv3AvWhiD5ioHFykbDSgw/exec"
+        allow="clipboard-write">
+    </iframe>
 
     <script>
-        // Script inteligente para capturar parámetros de GitHub y enviarlos al iframe
-        window.addEventListener('DOMContentLoaded', () => {
-            const queryString = window.location.search;
-            if (queryString) {
-                const iframe = document.getElementById('tiendaFrame');
-                const baseUrl = iframe.getAttribute('src');
-                // Añade los parámetros de la URL al Apps Script de forma dinámica
-                iframe.setAttribute('src', baseUrl + queryString);
+        (function () {
+            const iframe = document.getElementById('tiendaFrame');
+            const baseUrl = iframe.getAttribute('src');
+
+            function construirUrlGitHub(queryString) {
+                const baseLimpia = window.location.href.split('#')[0].split('?')[0];
+                const qs = (queryString || '').trim();
+                if (!qs) return baseLimpia;
+                return baseLimpia + (qs.startsWith('?') ? qs : '?' + qs);
             }
-        });
+
+            // 1. Reenvía parámetros de entrada de GitHub al iframe de Apps Script
+            if (window.location.search) {
+                const separador = baseUrl.includes('?') ? '&' : '?';
+                iframe.setAttribute('src', baseUrl + separador + window.location.search.slice(1));
+            }
+
+            // 2. Sincroniza cambios de filtros/producto desde el iframe hacia el padre
+            window.addEventListener('message', function (event) {
+                const data = event && event.data;
+                if (!data || typeof data !== 'object') return;
+
+                if (data.type === 'LD_CATALOG_PARAMS') {
+                    const nuevaUrl = construirUrlGitHub(data.queryString || '');
+                    try {
+                        window.history.replaceState({}, '', nuevaUrl);
+                    } catch (err) {}
+                }
+            });
+        })();
     </script>
 </body>
 </html>
